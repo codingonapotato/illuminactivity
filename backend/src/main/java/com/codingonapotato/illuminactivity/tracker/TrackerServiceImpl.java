@@ -107,8 +107,8 @@ public class TrackerServiceImpl implements TrackerService {
     private void writeUsage(Category category) {
         int offset = categoryMap.get(category.getName());
         Instant correctedStartTime = startTime.plusSeconds(offset);
-        int correctedElapsedSeconds = elapsedSeconds - offset;
-        usageService.addUsage(lastSeenApp, category, correctedStartTime, correctedStartTime.plusSeconds(correctedElapsedSeconds));
+        Instant endTime = startTime.plusSeconds(elapsedSeconds);
+        usageService.addUsage(lastSeenApp, category, correctedStartTime, endTime);
     }
 
     /**
