@@ -17,6 +17,7 @@ import com.codingonapotato.illuminactivity.usage.UsageService;
 @Service 
 public class TrackerServiceImpl implements TrackerService {
     private static final int POLLING_INTERVAL_SECONDS = 1;
+    private static final int CHECKPOINT_THRESHOLD_SECONDS = 60;
     private final UsageService usageService;
     private final ApplicationService applicationService;
     private Application lastSeenApp;
@@ -36,7 +37,7 @@ public class TrackerServiceImpl implements TrackerService {
         elapsedSeconds = 0;
     };
     
-    /**TODO: KAN-25 Flush data in memory to DB every minute (probably as a diff scheduled function actually) */
+    @Override 
     @Scheduled(fixedDelay = POLLING_INTERVAL_SECONDS, timeUnit = TimeUnit.SECONDS)
     public void trackUsage() {
         if (lastSeenApp != null) 
@@ -60,6 +61,27 @@ public class TrackerServiceImpl implements TrackerService {
         }
         
         updateStateVariables(foregroundApp);
+    }
+
+    @Override 
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    public void checkpointTrackedUsage() {
+        if (lastSeenApp == null || elapsedSeconds == 0 || elapsedSeconds < CHECKPOINT_THRESHOLD_SECONDS || startTime == null)
+            return;
+
+        List<Category> activeCategories = applicationService.getActiveCategories(lastSeenApp);
+        if (hasApplicationCategoriesChanged(activeCategories))
+            handleUpdatedApplicationCategories(activeCategories);
+        
+        activeCategories.forEach((category) -> {
+            int offset = categoryMap.get(category.getName());
+            if (offset == elapsedSeconds) return; // no data to write
+            writeUsage(category);
+        });
+
+        startTime = startTime.plusSeconds(elapsedSeconds);
+        elapsedSeconds = 0;
+        categoryMap.keySet().forEach(name -> categoryMap.put(name, 0));
     }
 
     /**

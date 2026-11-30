@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -241,6 +243,84 @@ public class TrackerServiceImplTests {
             assertNull(getStartTime());
             assertEquals(0, getElapsedSeconds());
             assertTrue(getCategoryMap().isEmpty());
+        }
+    }
+
+    @Nested
+    class CheckpointTrackedUsageTests {
+
+        private void setTrackedState(Application app, Instant startTime, int elapsedSeconds,
+                Map<String, Integer> categoryOffsets) {
+            ReflectionTestUtils.setField(trackerService, "lastSeenApp", app);
+            ReflectionTestUtils.setField(trackerService, "startTime", startTime);
+            ReflectionTestUtils.setField(trackerService, "elapsedSeconds", elapsedSeconds);
+            getCategoryMap().clear();
+            getCategoryMap().putAll(categoryOffsets);
+        }
+
+        @Test
+        @DisplayName("should do nothing when tracked usage state is uninitialized")
+        void shouldDoNothingWhenTrackedUsageStateIsUninitialized() {
+            trackerService.checkpointTrackedUsage();
+
+            assertNull(getStartTime());
+            assertEquals(0, getElapsedSeconds());
+            verifyNoInteractions(applicationService, usageService);
+        }
+
+        @Test
+        @DisplayName("should not flush usage before the checkpoint threshold")
+        void shouldNotFlushUsageBeforeCheckpointThreshold() {
+            Application app = new Application("C:\\tracked.exe", "Tracked", true);
+            Category productivity = new Category("productivity", "#eb4034");
+            Instant startTime = Instant.parse("2026-01-01T10:00:00Z");
+            setTrackedState(app, startTime, 59, Map.of(productivity.getName(), 2));
+
+            trackerService.checkpointTrackedUsage();
+
+            verifyNoInteractions(applicationService, usageService);
+            assertEquals(startTime, getStartTime());
+            assertEquals(59, getElapsedSeconds());
+            assertEquals(Map.of(productivity.getName(), 2), getCategoryMap());
+        }
+
+        @Test
+        @DisplayName("should flush usage and reset elapsed time when categories are unchanged")
+        void shouldFlushUsageWhenCategoriesAreUnchanged() {
+            Application app = new Application("C:\\tracked.exe", "Tracked", true);
+            Category productivity = new Category("productivity", "#eb4034");
+            Instant startTime = Instant.parse("2026-01-01T10:00:00Z");
+            setTrackedState(app, startTime, 60, Map.of(productivity.getName(), 2));
+            when(applicationService.getActiveCategories(app)).thenReturn(List.of(productivity));
+
+            trackerService.checkpointTrackedUsage();
+
+            verify(usageService).addUsage(app, productivity, startTime.plusSeconds(2), startTime.plusSeconds(60));
+            verify(applicationService, never()).getAllCategories(app);
+            assertEquals(startTime.plusSeconds(60), getStartTime());
+            assertEquals(0, getElapsedSeconds());
+            assertEquals(Map.of(productivity.getName(), 0), getCategoryMap());
+        }
+
+        @Test
+        @DisplayName("should reconcile changed categories before flushing usage")
+        void shouldReconcileChangedCategoriesAndFlushUsage() {
+            Application app = new Application("C:\\tracked.exe", "Tracked", true);
+            Category removed = new Category("removed", "#eb4034");
+            Category added = new Category("added", "#eb4034");
+            Instant startTime = Instant.parse("2026-01-01T10:00:00Z");
+            setTrackedState(app, startTime, 60, Map.of(removed.getName(), 0));
+            when(applicationService.getActiveCategories(app)).thenReturn(List.of(added));
+            when(applicationService.getAllCategories(app)).thenReturn(List.of(removed, added));
+
+            trackerService.checkpointTrackedUsage();
+
+            verify(applicationService).getAllCategories(app);
+            verify(usageService).addUsage(app, removed, startTime, startTime.plusSeconds(60));
+            verify(usageService, never()).addUsage(eq(app), eq(added), any(), any());
+            assertEquals(startTime.plusSeconds(60), getStartTime());
+            assertEquals(0, getElapsedSeconds());
+            assertEquals(Map.of(added.getName(), 0), getCategoryMap());
         }
     }
 }
