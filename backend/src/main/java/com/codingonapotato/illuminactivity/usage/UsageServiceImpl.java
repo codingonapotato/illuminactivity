@@ -74,7 +74,7 @@ public class UsageServiceImpl implements UsageService {
     @Override
     @Transactional
     public void updateUsage(Usage usage, Instant start, Instant end, ApplicationHasCategory applicationCategory) {
-        Usage.validateInput(applicationCategory, start, end);
+        Usage.validateEndTimeIsEqualOrAfterStartTime(start, end);
         usageRepository.delete(usage);
         usageRepository.flush();
         usageRepository.save(new Usage(applicationCategory, start, end));
