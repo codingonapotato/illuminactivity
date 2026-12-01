@@ -73,11 +73,7 @@ public class TrackerServiceImpl implements TrackerService {
         if (hasApplicationCategoriesChanged(activeCategories))
             handleUpdatedApplicationCategories(activeCategories);
         
-        activeCategories.forEach((category) -> {
-            int offset = categoryMap.get(category.getName());
-            if (offset == elapsedSeconds) return; // no data to write
-            writeUsage(category);
-        });
+        activeCategories.forEach(category -> writeUsage(category));
 
         startTime = startTime.plusSeconds(elapsedSeconds);
         elapsedSeconds = 0;
@@ -123,11 +119,13 @@ public class TrackerServiceImpl implements TrackerService {
     }
 
     /**
-     * Write usage data for the this.lastSeenApp and the supplied category
+     * Write usage data for the this.lastSeenApp and the supplied category if there's usage data to write
      * @param category
      */
     private void writeUsage(Category category) {
         int offset = categoryMap.get(category.getName());
+        if (offset == elapsedSeconds) return; // no data to write
+
         Instant correctedStartTime = startTime.plusSeconds(offset);
         Instant endTime = startTime.plusSeconds(elapsedSeconds);
         usageService.addUsage(lastSeenApp, category, correctedStartTime, endTime);
