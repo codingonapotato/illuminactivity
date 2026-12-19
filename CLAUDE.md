@@ -1,0 +1,1 @@
+Project and coding standards: @.github/copilot-instructions.md
