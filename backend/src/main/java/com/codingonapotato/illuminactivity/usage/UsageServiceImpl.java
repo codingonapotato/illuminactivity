@@ -43,47 +43,44 @@ public class UsageServiceImpl implements UsageService {
     @Override
     @Transactional
     public void addUsage(Application app, Category category, Instant start, Instant end) {
-        ApplicationHasCategory.PK applicationCategoryPK = new ApplicationHasCategory.PK(app.getPath(), category.getName());
-        ApplicationHasCategory applicationHasCategory = applicationCategoryRepository.getReferenceById(applicationCategoryPK);
+        ApplicationHasCategory applicationHasCategory = applicationCategoryRepository
+            .findByApplicationAndCategory(app, category)
+            .orElseThrow();
         Usage usage = new Usage(applicationHasCategory, start, end);
         
-        Optional<Usage> optional = usageRepository.findById(usage.getPK());
+        Optional<Usage> optional = usageRepository.findByApplicationCategoryAndStartTime(applicationHasCategory, start);
         if (optional.isPresent())
             throw new DuplicateUsageException(usage);
 
         usageRepository.save(usage);
     }
     
-    @Override 
-    @Transactional  
-    public void updateUsage(Usage usage, Instant start, Instant end) {
-        Usage.validateEndTimeIsEqualOrAfterStartTime(start, end);
-        
-        if (usage.getPK().getStartTime().equals(start)) {
-            usage.setEndTime(end);
-            usageRepository.save(usage);
-            return;
-        }
-
-        usageRepository.delete(usage);
-        usageRepository.flush();
-
-        usageRepository.save(new Usage(usage.getApplicationCategory(), start, end));
-    }
-
     @Override
     @Transactional
     public void updateUsage(Usage usage, Instant start, Instant end, ApplicationHasCategory applicationCategory) {
-        Usage.validateEndTimeIsEqualOrAfterStartTime(start, end);
-        usageRepository.delete(usage);
-        usageRepository.flush();
-        usageRepository.save(new Usage(applicationCategory, start, end));
+        validateUsageExists(usage);
+        usage.setTimeRange(start, end);
+        usage.setApplicationCategory(applicationCategory);
+        usageRepository.save(usage);
     }
 
     @Override 
     @Transactional
     public void deleteUsage(Usage usage) {
+        validateUsageExists(usage);
         usageRepository.delete(usage);
+    }
+
+    /**
+     * Reject a Usage that has no matching record, either because it was never persisted (no surrogate id) or because
+     * its record has since been deleted. Repository delete/save calls would otherwise silently do nothing, insert a new
+     * record, or fail with an unrelated persistence exception
+     * @param usage
+     * @throws IllegalArgumentException if usage has no id or no record exists with its id
+     */
+    private void validateUsageExists(Usage usage) {
+        if (usage.getId() == null || !usageRepository.existsById(usage.getId()))
+            throw new IllegalArgumentException("Usage does not exist");
     }
 
     private static Instant getInstant(LocalDateTime dateTime) {

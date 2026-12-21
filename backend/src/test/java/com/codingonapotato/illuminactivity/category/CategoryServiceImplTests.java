@@ -87,7 +87,7 @@ public class CategoryServiceImplTests {
             
             try {
                 categoryService.createCategory(name, colour);
-                assertTrue(repository.existsById(name));
+                assertTrue(repository.existsByName(name));
             } catch (Exception e) {
                 fail("Should not have thrown exception");
             }
@@ -118,7 +118,7 @@ public class CategoryServiceImplTests {
             categoryService.deleteCategory(target);
             categoryService.createCategory(name, newColour);
 
-            Category reactivatedCategory = repository.findById(name).get();
+            Category reactivatedCategory = repository.findByName(name).get();
             assertNull(reactivatedCategory.getDeletedAt());
             assertEquals(newColour, reactivatedCategory.getColour());
         }
@@ -137,8 +137,8 @@ public class CategoryServiceImplTests {
 
             try {
                 categoryService.editCategory(target, newName, newColour);
-                assertTrue(repository.existsById(newName));
-                assertFalse(repository.existsById(targetName));
+                assertTrue(repository.existsByName(newName));
+                assertFalse(repository.existsByName(targetName));
             } catch (Exception e) {
                 fail("Should not have thrown exception");
             }
@@ -153,7 +153,7 @@ public class CategoryServiceImplTests {
 
             categoryService.editCategory(target, name, newColour);
 
-            Category updated = repository.findById(name).orElseThrow();
+            Category updated = repository.findByName(name).orElseThrow();
             assertEquals(name, updated.getName());
             assertEquals(newColour, updated.getColour());
         }
@@ -197,15 +197,15 @@ public class CategoryServiceImplTests {
             entityManager.flush();
             entityManager.clear();
 
-            assertNull(repository.findById(category1.getName()).get().getDeletedAt());
-            assertEquals(repository.findById(category1.getName()).get().getColour(), newColour);
-            assertNotNull(repository.findById(category2.getName()).get().getDeletedAt());
+            assertNull(repository.findByName(category1.getName()).get().getDeletedAt());
+            assertEquals(repository.findByName(category1.getName()).get().getColour(), newColour);
+            assertNotNull(repository.findByName(category2.getName()).get().getDeletedAt());
 
             applications.forEach(application -> {
-                ApplicationHasCategory category1Pair = applicationCategoryRepository.findById(
-                    new ApplicationHasCategory.PK(application.getPath(), category1.getName())).get();
-                ApplicationHasCategory category2Pair = applicationCategoryRepository.findById(
-                    new ApplicationHasCategory.PK(application.getPath(), category2.getName())).get();
+                ApplicationHasCategory category1Pair = applicationCategoryRepository.findByApplicationAndCategory(
+                    application, category1).get();
+                ApplicationHasCategory category2Pair = applicationCategoryRepository.findByApplicationAndCategory(
+                    application, category2).get();
 
                 assertNull(category1Pair.getDeletedAt());
                 assertNull(category2Pair.getDeletedAt());
@@ -223,8 +223,8 @@ public class CategoryServiceImplTests {
             String targetName = target.getName();
 
             categoryService.deleteCategory(target);
-            assertTrue(repository.existsById(targetName));
-            assertTrue(repository.findById(targetName).get().getDeletedAt() instanceof Instant);
+            assertTrue(repository.existsByName(targetName));
+            assertTrue(repository.findByName(targetName).get().getDeletedAt() instanceof Instant);
         }
     }
 }

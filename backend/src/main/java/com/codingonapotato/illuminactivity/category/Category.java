@@ -1,16 +1,24 @@
 package com.codingonapotato.illuminactivity.category;
 
 import java.time.Instant;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import org.hibernate.annotations.NaturalId;
 import com.codingonapotato.illuminactivity.category.exception.InvalidColourException;
 import com.codingonapotato.illuminactivity.category.exception.InvalidNameException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 @Entity 
 public class Category {
-    @Id 
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @NaturalId(mutable = true)
     private String name;
     
     private String colour;
@@ -29,6 +37,10 @@ public class Category {
         this.name = name;
         this.colour = colour;
         this.deletedAt = null;
+    }
+
+    public UUID getId() {
+        return this.id;
     }
 
     public String getName() {

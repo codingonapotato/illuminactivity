@@ -1,18 +1,17 @@
 package com.codingonapotato.illuminactivity.usage;
 
-import java.io.Serializable;
 import java.time.Instant;
-import java.util.Objects;
+import java.util.UUID;
+import org.hibernate.annotations.NaturalId;
 import com.codingonapotato.illuminactivity.application.ApplicationHasCategory;
 import com.codingonapotato.illuminactivity.usage.exception.UsageDateTimeException;
 import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
-import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 
 @Entity 
@@ -20,16 +19,18 @@ import jakarta.persistence.Table;
     name="ApplicationCategoryUsage"
 )
 public class Usage {
-    @EmbeddedId
-    private PK pk;
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
+    @NaturalId(mutable = true)
     @ManyToOne(optional = false)
-    @MapsId("applicationHasCategoryPK")
-    @JoinColumns({
-        @JoinColumn(name = "category"),
-        @JoinColumn(name = "path")
-    })
+    @JoinColumn(name = "application_category_id")
     private ApplicationHasCategory applicationCategory;
+
+    @NaturalId(mutable = true)
+    @Column(name = "start_time")
+    private Instant startTime;
 
     @Column(name = "end_time", nullable = false)
     private Instant endTime;
@@ -39,69 +40,44 @@ public class Usage {
     public Usage(ApplicationHasCategory applicationHasCategory, Instant startTime, Instant endTime) {
         validateEndTimeIsEqualOrAfterStartTime(startTime, endTime);
         this.applicationCategory = applicationHasCategory;
-        this.pk = new PK(applicationHasCategory.getPk(), startTime);
+        this.startTime = startTime;
         this.endTime = endTime;
     }
 
-    public PK getPK() {
-        return pk;
+    public UUID getId() {
+        return id;
     }
 
     public ApplicationHasCategory getApplicationCategory() {
         return this.applicationCategory;
     }
 
+    public void setApplicationCategory(ApplicationHasCategory applicationCategory) {
+        this.applicationCategory = applicationCategory;
+    }
+
+    public Instant getStartTime() {
+        return this.startTime;
+    }
+
     public Instant getEndTime() {
         return this.endTime;
     }
     
-    public void setEndTime(Instant endTime) {
-        validateEndTimeIsEqualOrAfterStartTime(pk.startTime, endTime);
+    /**
+     * Set the start and end time together so that the range is validated as a whole
+     * @param startTime
+     * @param endTime
+     * @throws UsageDateTimeException if startTime is after endTime
+     */
+    public void setTimeRange(Instant startTime, Instant endTime) {
+        validateEndTimeIsEqualOrAfterStartTime(startTime, endTime);
+        this.startTime = startTime;
         this.endTime = endTime;
     }
 
     public static void validateEndTimeIsEqualOrAfterStartTime(Instant startTime, Instant endTime) {
         if (startTime.isAfter(endTime))
             throw new UsageDateTimeException();
-    }
-
-    @Embeddable 
-    public static class PK implements Serializable {
-        private ApplicationHasCategory.PK applicationHasCategoryPK;
-
-        @Column(name = "start_time")
-        private Instant startTime;
-
-        public PK(ApplicationHasCategory.PK applicationHasCategoryPK, Instant startTime) {
-            this.applicationHasCategoryPK = applicationHasCategoryPK;
-            this.startTime = startTime;
-        }
-
-        @SuppressWarnings("unused")
-        private PK() {}
-
-        public ApplicationHasCategory.PK getApplicationHasCategoryPK() {
-            return this.applicationHasCategoryPK;
-        }
-
-        public Instant getStartTime() {
-            return this.startTime;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            
-            else if (o == null || getClass() != o.getClass()) return false;
-            
-            PK pk = (PK) o;
-            return Objects.equals(applicationHasCategoryPK, pk.applicationHasCategoryPK) &&
-                    Objects.equals(startTime, pk.startTime);
-        }
-
-        @Override 
-        public int hashCode() {
-            return Objects.hash(applicationHasCategoryPK, startTime);
-        }
     }
 }

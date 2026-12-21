@@ -10,7 +10,7 @@ public class DuplicateUsageException extends RuntimeException {
             "A usage record for application: %s and the category: %s, starting at %s already exists!",
             applicationCategory.getApplication().getProductName(),
             applicationCategory.getCategory().getName(),
-            usage.getPK().getStartTime().toString()
+            usage.getStartTime().toString()
         );
         super(msg);
     }

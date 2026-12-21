@@ -76,7 +76,7 @@ public class UsageRepositoryTests {
             int expectedSize = 4;
             assertEquals(expectedSize, usages.size());
             usages.forEach((usage) -> {
-                Instant usageStartTime = usage.getPK().getStartTime();
+                Instant usageStartTime = usage.getStartTime();
                 assertTrue(!usageStartTime.isBefore(startTime) && !usageStartTime.isAfter(endTime));
             });
         }

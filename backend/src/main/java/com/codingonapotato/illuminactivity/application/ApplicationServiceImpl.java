@@ -88,27 +88,29 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     public List<Category> getActiveCategories(Application target) {
-        return applicationCategoryRepository.getActiveApplicationCategories(target.getPath());
+        return applicationCategoryRepository.getActiveApplicationCategories(target.getId());
     }
 
     @Override
     public List<Category> getAllCategories(Application target) {
-        return applicationCategoryRepository.getAllApplicationCategories(target.getPath());
+        return applicationCategoryRepository.getAllApplicationCategories(target.getId());
     }
 
     @Override
     @Transactional 
     public void addCategory(Application target, Category category) {
         ApplicationHasCategory.validateCategory(category);
-        ApplicationHasCategory applicationCategory = new ApplicationHasCategory(target, category);
-        ApplicationHasCategory.PK pk = applicationCategory.getPk();
-        Optional<ApplicationHasCategory> optional = applicationCategoryRepository.findById(pk);
+        ApplicationHasCategory applicationCategory;
+        Optional<ApplicationHasCategory> optional =
+            applicationCategoryRepository.findByApplicationAndCategory(target, category);
         if (optional.isPresent()) {
             applicationCategory = optional.get();
             if (applicationCategory.getDeletedAt() == null) {
                 throw new DuplicateApplicationCategoryException(applicationCategory);
             }
             applicationCategory.setDeletedAt(null);
+        } else {
+            applicationCategory = new ApplicationHasCategory(target, category);
         }
 
         applicationCategoryRepository.save(applicationCategory);
@@ -117,8 +119,9 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Override
     @Transactional
     public void removeCategory(Application target, Category category) {
-        ApplicationHasCategory.PK pk = new ApplicationHasCategory.PK(target.getPath(), category.getName());
-        ApplicationHasCategory applicationCategory = applicationCategoryRepository.findById(pk).get();
+        ApplicationHasCategory applicationCategory = applicationCategoryRepository
+            .findByApplicationAndCategory(target, category)
+            .get();
         
         if (applicationCategory.getDeletedAt() != null)
             throw new InactiveApplicationCategoryException(applicationCategory);

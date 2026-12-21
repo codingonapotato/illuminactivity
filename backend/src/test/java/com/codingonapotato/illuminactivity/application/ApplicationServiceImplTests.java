@@ -300,10 +300,10 @@ public class ApplicationServiceImplTests {
             Category seedCategory = seedCategories.get(0);
             applicationService.addCategory(target, seedCategory);
 
-            ApplicationHasCategory.PK pk = new ApplicationHasCategory.PK(target.getPath(), seedCategory.getName());
-            assertTrue(applicationCategoryRepository.existsById(pk));
-            assertEquals(seedCategory,
-                applicationCategoryRepository.findById(pk).get().getCategory());
+            Optional<ApplicationHasCategory> applicationCategory = applicationCategoryRepository
+                .findByApplicationAndCategory(target, seedCategory);
+            assertTrue(applicationCategory.isPresent());
+            assertEquals(seedCategory, applicationCategory.get().getCategory());
         }
 
         @Test
@@ -319,9 +319,9 @@ public class ApplicationServiceImplTests {
             assertThrows(DuplicateApplicationCategoryException.class,
                 () -> applicationService.addCategory(target, seedCategory));
 
-            assertTrue(applicationCategoryRepository.existsById(applicationCategory.getPk()));
+            assertTrue(applicationCategoryRepository.existsById(applicationCategory.getId()));
             assertNull(
-                applicationCategoryRepository.findById(applicationCategory.getPk()).get().getDeletedAt());
+                applicationCategoryRepository.findById(applicationCategory.getId()).get().getDeletedAt());
         }
 
         @Test
@@ -353,7 +353,7 @@ public class ApplicationServiceImplTests {
             applicationService.addCategory(target, seedCategory);
 
             assertNull(
-                applicationCategoryRepository.findById(applicationCategory.getPk()).get().getDeletedAt());
+                applicationCategoryRepository.findById(applicationCategory.getId()).get().getDeletedAt());
         }
     }
 
@@ -372,8 +372,8 @@ public class ApplicationServiceImplTests {
 
             applicationService.removeCategory(target, seedCategory);
 
-            assertTrue(applicationCategoryRepository.existsById(applicationCategory.getPk()));
-            assertNotNull(applicationCategoryRepository.findById(applicationCategory.getPk()).get().getDeletedAt());
+            assertTrue(applicationCategoryRepository.existsById(applicationCategory.getId()));
+            assertNotNull(applicationCategoryRepository.findById(applicationCategory.getId()).get().getDeletedAt());
         }
 
         @Test
@@ -393,7 +393,7 @@ public class ApplicationServiceImplTests {
                 () -> applicationService.removeCategory(target, seedCategory));
 
             assertEquals(deletedAt,
-                applicationCategoryRepository.findById(applicationCategory.getPk()).get().getDeletedAt());
+                applicationCategoryRepository.findById(applicationCategory.getId()).get().getDeletedAt());
         }
     }
 
@@ -407,7 +407,7 @@ public class ApplicationServiceImplTests {
 
             applicationService.setApplicationTracked(target, true);
 
-            assertTrue(applicationRepository.findById(target.getPath()).get().getTracked());
+            assertTrue(applicationRepository.findById(target.getId()).get().getTracked());
         }
     }
 }

@@ -91,9 +91,9 @@ public class UsageServiceImplTests {
 
             assertEquals(expectedSize, usages.size());
             assertTrue(usages.stream()
-                .anyMatch((usage) -> usage.getPK().getStartTime().equals(crossDayStart)));
+                .anyMatch((usage) -> usage.getStartTime().equals(crossDayStart)));
             usages.forEach((usage) -> {
-                assertTrue(usage.getPK().getStartTime().atZone(ZoneId.systemDefault()).toLocalDate().isEqual(targetDate));
+                assertTrue(usage.getStartTime().atZone(ZoneId.systemDefault()).toLocalDate().isEqual(targetDate));
             });
         }
     }
@@ -140,21 +140,20 @@ public class UsageServiceImplTests {
 
             usageService.addUsage(seedApplication, seedCategory, start, end);
 
-            Usage.PK pk = new Usage.PK(seedApplicationCategory.getPk(), start);
-            assertTrue(usageRepository.existsById(pk));
+            assertTrue(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).isPresent());
         }
 
         @Test
         @DisplayName("should reject a usage with an existing application category and start time")
         void shouldRejectDuplicateUsage() {
-            Instant start = seedUsages.get(0).getPK().getStartTime();
+            Instant start = seedUsages.get(0).getStartTime();
             Instant end = start.plus(10, ChronoUnit.MINUTES);
 
             assertThrows(DuplicateUsageException.class,
                 () -> usageService.addUsage(seedApplication, seedCategory, start, end));
 
-            Usage.PK pk = new Usage.PK(seedApplicationCategory.getPk(), start);
-            assertEquals(seedUsages.get(0), usageRepository.findById(pk).orElseThrow());
+            assertEquals(seedUsages.get(0),
+                usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).orElseThrow());
         }
 
         @Test
@@ -166,8 +165,7 @@ public class UsageServiceImplTests {
             assertThrows(UsageDateTimeException.class,
                 () -> usageService.addUsage(seedApplication, seedCategory, start, end));
 
-            Usage.PK pk = new Usage.PK(seedApplicationCategory.getPk(), start);
-            assertFalse(usageRepository.existsById(pk));
+            assertFalse(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).isPresent());
         }
     }
 
@@ -180,9 +178,9 @@ public class UsageServiceImplTests {
             Usage target = seedUsages.get(0);
             Instant end = firstStart.plus(15, ChronoUnit.MINUTES);
 
-            usageService.updateUsage(target, firstStart, end);
+            usageService.updateUsage(target, firstStart, end, seedApplicationCategory);
 
-            Usage updated = usageRepository.findById(target.getPK()).orElseThrow();
+            Usage updated = usageRepository.findById(target.getId()).orElseThrow();
             assertEquals(end, updated.getEndTime());
         }
 
@@ -192,15 +190,15 @@ public class UsageServiceImplTests {
             Usage target = seedUsages.get(0);
             Instant start = firstStart.plus(1, ChronoUnit.HOURS);
             Instant end = start.plus(10, ChronoUnit.MINUTES);
-            Usage.PK oldPK = target.getPK();
-            Usage.PK newPK = new Usage.PK(seedApplicationCategory.getPk(), start);
+            Instant oldStart = target.getStartTime();
 
-            usageService.updateUsage(target, start, end);
+            usageService.updateUsage(target, start, end, seedApplicationCategory);
 
-            assertFalse(usageRepository.existsById(oldPK));
-            assertTrue(usageRepository.existsById(newPK));
-            assertEquals(start, usageRepository.findById(newPK).orElseThrow().getPK().getStartTime());
-            assertEquals(end, usageRepository.findById(newPK).orElseThrow().getEndTime());
+            assertFalse(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, oldStart).isPresent());
+            Usage updated = usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).orElseThrow();
+            assertEquals(start, updated.getStartTime());
+            assertEquals(end, updated.getEndTime());
+            assertEquals(target.getId(), updated.getId());
         }
 
         @Test
@@ -215,15 +213,15 @@ public class UsageServiceImplTests {
             Usage target = seedUsages.get(0);
             Instant start = firstStart.plus(1, ChronoUnit.HOURS);
             Instant end = start.plus(10, ChronoUnit.MINUTES);
-            Usage.PK oldPK = target.getPK();
-            Usage.PK newPK = new Usage.PK(replacementApplicationCategory.getPk(), start);
+            Instant oldStart = target.getStartTime();
 
             usageService.updateUsage(target, start, end, replacementApplicationCategory);
 
-            assertFalse(usageRepository.existsById(oldPK));
-            Usage updated = usageRepository.findById(newPK).orElseThrow();
+            assertFalse(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, oldStart).isPresent());
+            Usage updated = usageRepository.findByApplicationCategoryAndStartTime(replacementApplicationCategory, start).orElseThrow();
             assertEquals(replacementApplicationCategory, updated.getApplicationCategory());
             assertEquals(end, updated.getEndTime());
+            assertEquals(target.getId(), updated.getId());
         }
 
         @Test
@@ -236,7 +234,35 @@ public class UsageServiceImplTests {
             assertThrows(UsageDateTimeException.class,
                 () -> usageService.updateUsage(target, start, end, seedApplicationCategory));
 
-            assertTrue(usageRepository.existsById(target.getPK()));
+            assertTrue(usageRepository.existsById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should reject updating a usage that has not been persisted")
+        void shouldRejectUpdatingTransientUsage() {
+            Instant start = seedUsages.get(0).getStartTime();
+            Instant newStart = start.plus(1, ChronoUnit.HOURS);
+            Instant newEnd = newStart.plus(10, ChronoUnit.MINUTES);
+            Usage transientUsage = new Usage(seedApplicationCategory, start, seedUsages.get(0).getEndTime());
+
+            assertThrows(IllegalArgumentException.class,
+                () -> usageService.updateUsage(transientUsage, newStart, newEnd, seedApplicationCategory));
+            assertTrue(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).isPresent());
+            assertFalse(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, newStart).isPresent());
+        }
+
+        @Test
+        @DisplayName("should reject updating a usage that has already been deleted")
+        void shouldRejectUpdatingDeletedUsage() {
+            Usage target = seedUsages.get(0);
+            Instant start = firstStart.plus(1, ChronoUnit.HOURS);
+            Instant end = start.plus(10, ChronoUnit.MINUTES);
+            usageRepository.delete(target);
+            usageRepository.flush();
+
+            assertThrows(IllegalArgumentException.class,
+                () -> usageService.updateUsage(target, start, end, seedApplicationCategory));
+            assertFalse(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).isPresent());
         }
     }
 
@@ -250,7 +276,27 @@ public class UsageServiceImplTests {
 
             usageService.deleteUsage(target);
 
-            assertFalse(usageRepository.existsById(target.getPK()));
+            assertFalse(usageRepository.existsById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should reject deleting a usage that has not been persisted")
+        void shouldRejectDeletingTransientUsage() {
+            Usage seedUsage = seedUsages.get(0);
+            Usage transientUsage = new Usage(seedApplicationCategory, seedUsage.getStartTime(), seedUsage.getEndTime());
+
+            assertThrows(IllegalArgumentException.class, () -> usageService.deleteUsage(transientUsage));
+            assertTrue(usageRepository.existsById(seedUsage.getId()));
+        }
+
+        @Test
+        @DisplayName("should reject deleting a usage that has already been deleted")
+        void shouldRejectDeletingDeletedUsage() {
+            Usage target = seedUsages.get(0);
+            usageRepository.delete(target);
+            usageRepository.flush();
+
+            assertThrows(IllegalArgumentException.class, () -> usageService.deleteUsage(target));
         }
     }
 }

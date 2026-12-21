@@ -1,35 +1,38 @@
 CREATE TABLE IF NOT EXISTS Application(
-    path VARCHAR PRIMARY KEY,
-    product_name VARCHAR, 
+    id UUID PRIMARY KEY,
+    path VARCHAR NOT NULL UNIQUE,
+    product_name VARCHAR,
     tracked BOOLEAN
 );
 
 CREATE TABLE IF NOT EXISTS Category(
-    name VARCHAR PRIMARY KEY, 
+    id UUID PRIMARY KEY,
+    name VARCHAR NOT NULL UNIQUE,
     colour VARCHAR,
     deleted_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS ApplicationHasCategory(
-    path VARCHAR,
-    category VARCHAR,
+    id UUID PRIMARY KEY,
+    application_id UUID NOT NULL,
+    category_id UUID NOT NULL,
     deleted_at TIMESTAMP WITH TIME ZONE,
-    PRIMARY KEY (path, category),
-    FOREIGN KEY (path) REFERENCES Application(path)
+    UNIQUE (application_id, category_id),
+    FOREIGN KEY (application_id) REFERENCES Application(id)
         ON DELETE CASCADE
         ON UPDATE CASCADE,
-    FOREIGN KEY (category) REFERENCES Category(name)
+    FOREIGN KEY (category_id) REFERENCES Category(id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS ApplicationCategoryUsage(
-    path VARCHAR,
-    category VARCHAR,
-    start_time TIMESTAMP WITH TIME ZONE,
+    id UUID PRIMARY KEY,
+    application_category_id UUID NOT NULL,
+    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (path, category, start_time),
-    FOREIGN KEY (path, category) REFERENCES ApplicationHasCategory(path, category)
+    UNIQUE (application_category_id, start_time),
+    FOREIGN KEY (application_category_id) REFERENCES ApplicationHasCategory(id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 );

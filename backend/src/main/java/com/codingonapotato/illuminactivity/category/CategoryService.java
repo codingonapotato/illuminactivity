@@ -1,6 +1,7 @@
 package com.codingonapotato.illuminactivity.category;
 
 import java.util.List;
+import com.codingonapotato.illuminactivity.category.exception.DuplicateCategoryException;
 
 public interface CategoryService {
     /**
@@ -17,10 +18,12 @@ public interface CategoryService {
     void createCategory(String name, String colour);
 
     /**
-     * Update a category
+     * Update a category. If a soft-deleted category already has newName, that category is reactivated with newColour
+     * and target is soft-deleted
      * @param target
      * @param newName
      * @param newColour
+     * @throws DuplicateCategoryException if another active category already has newName
      */
     void editCategory(Category target, String newName, String newColour);
 

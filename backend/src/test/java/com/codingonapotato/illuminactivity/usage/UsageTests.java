@@ -25,7 +25,7 @@ public class UsageTests {
         Usage usage = new Usage(APPLICATION_CATEGORY, START_TIME, endTime);
 
         assertEquals(APPLICATION_CATEGORY, usage.getApplicationCategory());
-        assertEquals(START_TIME, usage.getPK().getStartTime());
+        assertEquals(START_TIME, usage.getStartTime());
         assertEquals(endTime, usage.getEndTime());
     }
 
@@ -42,15 +42,29 @@ public class UsageTests {
     }
 
     @Nested
-    class SetEndTimeTests {
+    class SetTimeRangeTests {
         @Test
         @DisplayName("should update end time when it is after start time")
         void shouldSetValidEndTime() {
             Usage usage = new Usage(APPLICATION_CATEGORY, START_TIME, START_TIME);
             Instant endTime = START_TIME.plusSeconds(5 * 60);
 
-            usage.setEndTime(endTime);
+            usage.setTimeRange(START_TIME, endTime);
 
+            assertEquals(START_TIME, usage.getStartTime());
+            assertEquals(endTime, usage.getEndTime());
+        }
+
+        @Test
+        @DisplayName("should update start and end time as long as the time range is valid")
+        void shouldSetValidTimeRangee() {
+            Usage usage = new Usage(APPLICATION_CATEGORY, START_TIME, START_TIME);
+            Instant startTime = START_TIME.plusSeconds(60 * 60);
+            Instant endTime = startTime.plusSeconds(5 * 60);
+
+            usage.setTimeRange(startTime, endTime);
+
+            assertEquals(startTime, usage.getStartTime());
             assertEquals(endTime, usage.getEndTime());
         }
 
@@ -58,25 +72,29 @@ public class UsageTests {
         @DisplayName("should fail when end time is before start time")
         void shouldFailWithEndTimeBeforeStartTime() {
             Usage usage = new Usage(APPLICATION_CATEGORY, START_TIME, START_TIME);
+            Instant originalStartTime = usage.getStartTime();
             Instant originalEndTime = usage.getEndTime();
             Instant endTime = START_TIME.minusSeconds(60);
 
-            assertThrows(UsageDateTimeException.class, () -> usage.setEndTime(endTime));
+            assertThrows(UsageDateTimeException.class, () -> usage.setTimeRange(START_TIME, endTime));
+            assertEquals(originalStartTime, usage.getStartTime());
             assertEquals(originalEndTime, usage.getEndTime());
         }
     }
 
     @Nested
-    class PKTests {
+    class SetApplicationCategoryTests {
         @Test
-        @DisplayName("Should create PK with specified fields")
-        void testConstructor() {
-            ApplicationHasCategory.PK applicationCategoryPK =
-                new ApplicationHasCategory.PK("C:\\Example\\example.exe", "Example");
-            Usage.PK pk = new Usage.PK(applicationCategoryPK, START_TIME);
+        @DisplayName("should update the application category")
+        void shouldSetApplicationCategory() {
+            Usage usage = new Usage(APPLICATION_CATEGORY, START_TIME, START_TIME);
+            ApplicationHasCategory replacement = new ApplicationHasCategory(
+                new Application("C:\\Example\\other.exe", "Other", true),
+                new Category("Replacement", "#000000"));
 
-            assertEquals(applicationCategoryPK, pk.getApplicationHasCategoryPK());
-            assertEquals(START_TIME, pk.getStartTime());
+            usage.setApplicationCategory(replacement);
+
+            assertEquals(replacement, usage.getApplicationCategory());
         }
     }
 }
