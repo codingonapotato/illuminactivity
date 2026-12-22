@@ -73,7 +73,7 @@ public class ApplicationHasCategoryRepositoryTests {
         @DisplayName("should return only active categories for the requested application")
         void shouldReturnOnlyActiveCategoriesForApplication() {
             List<Category> categories =
-                repository.getActiveApplicationCategories(firstApplication.getPath());
+                repository.getActiveApplicationCategories(firstApplication.getId());
 
             assertEquals(1, categories.size());
             assertTrue(categories.contains(activeCategory));
@@ -87,7 +87,7 @@ public class ApplicationHasCategoryRepositoryTests {
         @DisplayName("should return all categories for the requested application")
         void shouldReturnAllCategoriesForApplication() {
             List<Category> categories =
-                repository.getAllApplicationCategories(firstApplication.getPath());
+                repository.getAllApplicationCategories(firstApplication.getId());
 
             assertEquals(3, categories.size());
             assertTrue(categories.contains(activeCategory));

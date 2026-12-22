@@ -2,6 +2,7 @@ package com.codingonapotato.illuminactivity.category;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.codingonapotato.illuminactivity.category.exception.DuplicateCategoryException;
@@ -26,8 +27,8 @@ public class CategoryServiceImpl implements CategoryService {
         Category category;
         if (activeCategoryExists(name))
             throw new DuplicateCategoryException(name);
-        else if (categoryRepository.existsById(name)) {
-            category = categoryRepository.findById(name).get();
+        else if (categoryRepository.existsByName(name)) {
+            category = categoryRepository.findByName(name).get();
             category.setDeletedAt(null);
             category.setColour(color);
         } else {
@@ -41,13 +42,24 @@ public class CategoryServiceImpl implements CategoryService {
     public void editCategory(Category target, String newName, String newColor) {
         Category.validateInput(newName, newColor);
         boolean nameChangeRequired = !target.getName().equals(newName);
-        if (nameChangeRequired && activeCategoryExists(newName))
+        Optional<Category> nameHolder = nameChangeRequired ? categoryRepository.findByName(newName) : Optional.empty();
+
+        if (nameHolder.isEmpty()) {
+            target.setName(newName);
+            target.setColour(newColor);
+            target.setDeletedAt(null);
+            categoryRepository.save(target);
+            return;
+        }
+    
+        Category category = nameHolder.get();
+        if (category.getDeletedAt() == null)
             throw new DuplicateCategoryException(newName);
-        else if (nameChangeRequired && categoryRepository.existsById(newName)) {
-            deleteCategory(target);
-            createCategory(newName, newColor);
-        } else
-            categoryRepository.updateCategory(target.getName(), newName, newColor, null);
+
+        category.setColour(newColor);
+        category.setDeletedAt(null);
+        categoryRepository.save(category);
+        deleteCategory(target);
     }
 
     @Override
@@ -59,6 +71,8 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     private boolean activeCategoryExists(String name) {
-        return categoryRepository.existsById(name) && categoryRepository.findById(name).get().getDeletedAt() == null;
+        return categoryRepository.findByName(name)
+                                .map(category -> category.getDeletedAt() == null)
+                                .orElse(false);
     }
 }

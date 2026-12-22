@@ -39,20 +39,14 @@ public interface UsageService {
      * @param start
      * @param end
      * @param applicationCategory
+     * @throws IllegalArgumentException if usage does not exist
      */
     void updateUsage(Usage usage, Instant start, Instant end, ApplicationHasCategory applicationCategory);
 
     /**
-     * Update the target Usage record
-     * @param usage
-     * @param start
-     * @param end
-     */
-    void updateUsage(Usage usage, Instant start, Instant end);
-
-    /**
      * Delete the target Usage record
      * @param usage
+     * @throws IllegalArgumentException if usage does not exist
      */
     void deleteUsage(Usage usage);
 }
