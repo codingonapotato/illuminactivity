@@ -1,6 +1,8 @@
 package com.codingonapotato.illuminactivity.application;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import com.codingonapotato.illuminactivity.category.Category;
 
 public interface ApplicationService {
@@ -56,4 +58,11 @@ public interface ApplicationService {
      * @param tracked
      */
     void setApplicationTracked(Application target, Boolean tracked);
+
+    /**
+     * Find the application with the given id
+     * @param id surrogate id of the application
+     * @return the matching application, or an empty Optional if none exists
+     */
+    Optional<Application> findById(UUID id);
 }

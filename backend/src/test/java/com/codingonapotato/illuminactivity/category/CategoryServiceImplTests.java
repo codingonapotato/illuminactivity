@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -225,6 +227,34 @@ public class CategoryServiceImplTests {
             categoryService.deleteCategory(target);
             assertTrue(repository.existsByName(targetName));
             assertTrue(repository.findByName(targetName).get().getDeletedAt() instanceof Instant);
+        }
+    }
+
+    @Nested
+    class FindByIdTests {
+
+        @Test
+        @DisplayName("should return category with matching id")
+        void shouldReturnCategoryWithMatchingId() {
+            Category target = seedCategories.get(1);
+
+            assertEquals(Optional.of(target), categoryService.findById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should return soft-deleted category with matching id")
+        void shouldReturnSoftDeletedCategory() {
+            Category target = seedCategories.get(0);
+            target.setDeletedAt(Instant.now());
+            entityManager.flush();
+
+            assertEquals(Optional.of(target), categoryService.findById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should return empty optional when no category has the id")
+        void shouldReturnEmptyWhenIdDoesNotExist() {
+            assertEquals(Optional.empty(), categoryService.findById(UUID.randomUUID()));
         }
     }
 }

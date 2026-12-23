@@ -1,6 +1,8 @@
 package com.codingonapotato.illuminactivity.category;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import com.codingonapotato.illuminactivity.category.exception.DuplicateCategoryException;
 
 public interface CategoryService {
@@ -32,4 +34,11 @@ public interface CategoryService {
      * @param target
      */
     void deleteCategory(Category target);
+
+    /**
+     * Find the category (active or soft-deleted) with the given id
+     * @param id surrogate id of the category
+     * @return the matching category, or an empty Optional if none exists
+     */
+    Optional<Category> findById(UUID id);
 }

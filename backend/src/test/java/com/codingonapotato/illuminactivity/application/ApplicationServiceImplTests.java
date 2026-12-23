@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -408,6 +409,24 @@ public class ApplicationServiceImplTests {
             applicationService.setApplicationTracked(target, true);
 
             assertTrue(applicationRepository.findById(target.getId()).get().getTracked());
+        }
+    }
+
+    @Nested
+    class FindByIdTests {
+
+        @Test
+        @DisplayName("should return application with matching id")
+        void shouldReturnApplicationWithMatchingId() {
+            Application target = seedApplications.get(1);
+
+            assertEquals(Optional.of(target), applicationService.findById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should return empty optional when no application has the id")
+        void shouldReturnEmptyWhenIdDoesNotExist() {
+            assertEquals(Optional.empty(), applicationService.findById(UUID.randomUUID()));
         }
     }
 }

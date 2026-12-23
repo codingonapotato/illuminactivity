@@ -11,6 +11,8 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -297,6 +299,24 @@ public class UsageServiceImplTests {
             usageRepository.flush();
 
             assertThrows(IllegalArgumentException.class, () -> usageService.deleteUsage(target));
+        }
+    }
+
+    @Nested
+    class FindByIdTests {
+
+        @Test
+        @DisplayName("should return usage with matching id")
+        void shouldReturnUsageWithMatchingId() {
+            Usage target = seedUsages.get(1);
+
+            assertEquals(Optional.of(target), usageService.findById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should return empty optional when no usage has the id")
+        void shouldReturnEmptyWhenIdDoesNotExist() {
+            assertEquals(Optional.empty(), usageService.findById(UUID.randomUUID()));
         }
     }
 }
