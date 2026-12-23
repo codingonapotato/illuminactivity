@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.codingonapotato.illuminactivity.application.Application;
@@ -69,6 +70,11 @@ public class UsageServiceImpl implements UsageService {
     public void deleteUsage(Usage usage) {
         validateUsageExists(usage);
         usageRepository.delete(usage);
+    }
+
+    @Override
+    public Optional<Usage> findById(UUID id) {
+        return usageRepository.findById(id);
     }
 
     /**

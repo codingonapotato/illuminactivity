@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import com.codingonapotato.illuminactivity.application.Application;
 import com.codingonapotato.illuminactivity.application.ApplicationHasCategory;
 import com.codingonapotato.illuminactivity.category.Category;
@@ -49,4 +51,11 @@ public interface UsageService {
      * @throws IllegalArgumentException if usage does not exist
      */
     void deleteUsage(Usage usage);
+
+    /**
+     * Find the Usage record with the given id
+     * @param id surrogate id of the Usage record
+     * @return the matching Usage record, or an empty Optional if none exists
+     */
+    Optional<Usage> findById(UUID id);
 }

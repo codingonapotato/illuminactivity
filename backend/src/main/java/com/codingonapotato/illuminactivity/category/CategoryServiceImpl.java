@@ -3,6 +3,7 @@ package com.codingonapotato.illuminactivity.category;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.codingonapotato.illuminactivity.category.exception.DuplicateCategoryException;
@@ -68,6 +69,11 @@ public class CategoryServiceImpl implements CategoryService {
         Instant deletionTime = Instant.now();
         target.setDeletedAt(deletionTime);
         categoryRepository.save(target);
+    }
+
+    @Override
+    public Optional<Category> findById(UUID id) {
+        return categoryRepository.findById(id);
     }
 
     private boolean activeCategoryExists(String name) {
