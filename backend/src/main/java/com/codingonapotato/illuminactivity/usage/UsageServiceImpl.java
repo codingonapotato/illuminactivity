@@ -2,9 +2,8 @@ package com.codingonapotato.illuminactivity.usage;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +18,7 @@ import com.codingonapotato.illuminactivity.usage.exception.DuplicateUsageExcepti
 @Service 
 @Transactional(readOnly = true)
 public class UsageServiceImpl implements UsageService {
+    private static final ChronoUnit STORED_PRECISION = ChronoUnit.MICROS;
     private UsageRepository usageRepository;
     private ApplicationHasCategoryRepository applicationCategoryRepository;
 
@@ -29,38 +29,46 @@ public class UsageServiceImpl implements UsageService {
 
     @Override 
     public List<Usage> getUsage(LocalDate date) {
-        Instant startTime = getInstant(LocalDateTime.of(date, LocalTime.MIN));
-        Instant endTime = getInstant(LocalDateTime.of(date, LocalTime.MAX));
-        return usageRepository.findAllByStartTimeBetween(startTime, endTime);
+        ZoneId zone = ZoneId.systemDefault();
+        Instant startTime = date.atStartOfDay(zone).toInstant();
+        Instant nextMidnight = date.plusDays(1).atStartOfDay(zone).toInstant();
+        return getUsage(startTime, nextMidnight.minus(1, STORED_PRECISION));
     }
 
     @Override
-    public List<Usage> getUsage(LocalDateTime start, LocalDateTime end) {
-        Instant startTime = getInstant(start);
-        Instant endTime = getInstant(end);
-        return usageRepository.findAllByStartTimeBetween(startTime, endTime);
+    public List<Usage> getUsage(Instant start, Instant end) {
+        return usageRepository.findAllByStartTimeBetween(start, end);
     }
 
     @Override
     @Transactional
-    public void addUsage(Application app, Category category, Instant start, Instant end) {
+    public UUID addUsage(Application app, Category category, Instant start, Instant end) {
         ApplicationHasCategory applicationHasCategory = applicationCategoryRepository
             .findByApplicationAndCategory(app, category)
             .orElseThrow();
-        Usage usage = new Usage(applicationHasCategory, start, end);
+        Usage usage = new Usage(applicationHasCategory, start.truncatedTo(STORED_PRECISION), end.truncatedTo(STORED_PRECISION));
         
-        Optional<Usage> optional = usageRepository.findByApplicationCategoryAndStartTime(applicationHasCategory, start);
+        Optional<Usage> optional = usageRepository
+            .findByApplicationCategoryAndStartTime(applicationHasCategory, usage.getStartTime());
         if (optional.isPresent())
             throw new DuplicateUsageException(usage);
 
-        usageRepository.save(usage);
+        return usageRepository.save(usage).getId();
     }
     
     @Override
     @Transactional
     public void updateUsage(Usage usage, Instant start, Instant end, ApplicationHasCategory applicationCategory) {
         validateUsageExists(usage);
-        usage.setTimeRange(start, end);
+        Usage updated = new Usage(applicationCategory, start.truncatedTo(STORED_PRECISION), end.truncatedTo(STORED_PRECISION));
+        boolean isDuplicate = usageRepository
+            .findByApplicationCategoryAndStartTime(applicationCategory, updated.getStartTime())
+            .filter(existing -> !existing.getId().equals(usage.getId()))
+            .isPresent();
+        if (isDuplicate)
+            throw new DuplicateUsageException(updated);
+
+        usage.setTimeRange(updated.getStartTime(), updated.getEndTime());
         usage.setApplicationCategory(applicationCategory);
         usageRepository.save(usage);
     }
@@ -87,10 +95,5 @@ public class UsageServiceImpl implements UsageService {
     private void validateUsageExists(Usage usage) {
         if (usage.getId() == null || !usageRepository.existsById(usage.getId()))
             throw new IllegalArgumentException("Usage does not exist");
-    }
-
-    private static Instant getInstant(LocalDateTime dateTime) {
-        ZoneId zone = ZoneId.systemDefault();
-        return dateTime.atZone(zone).toInstant();
     }
 }

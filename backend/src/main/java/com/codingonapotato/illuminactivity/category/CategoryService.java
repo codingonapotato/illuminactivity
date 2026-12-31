@@ -13,11 +13,20 @@ public interface CategoryService {
     List<Category> getCategories();
 
     /**
-     * Create a category
+     * Determine whether a category (active or soft-deleted) with the given name exists
+     * @param name
+     * @return true if a category with the given name exists. Otherwise, false
+     */
+    boolean categoryNameExists(String name);
+
+    /**
+     * Create a category. If a soft-deleted category already has the name, that category is reactivated with the colour
      * @param name
      * @param colour
+     * @return id of the created or reactivated category
+     * @throws DuplicateCategoryException if an active category already has the name
      */
-    void createCategory(String name, String colour);
+    UUID createCategory(String name, String colour);
 
     /**
      * Update a category. If a soft-deleted category already has newName, that category is reactivated with newColour
@@ -30,7 +39,7 @@ public interface CategoryService {
     void editCategory(Category target, String newName, String newColour);
 
     /**
-     * Delete a category
+     * Soft-delete a category. Does nothing if the category is already soft-deleted
      * @param target
      */
     void deleteCategory(Category target);
