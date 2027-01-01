@@ -43,12 +43,13 @@ public class ApplicationController {
     }
 
     /**
-     * Return a list of all applications, or a list of only the foreground application if ?foreground=true
+     * Return a list of all applications, or a list of only the foreground application if ?foreground=true. That list is
+     * empty if no window is in the foreground
      */
     @GetMapping
     public List<ApplicationDTO> getApplications(@RequestParam(defaultValue = "false") boolean foreground) {
         List<Application> applications = foreground
-            ? List.of(applicationService.getForegroundApplication())
+            ? applicationService.getForegroundApplication().stream().toList()
             : applicationService.getAllApplications();
         return applications.stream().map(ApplicationDTO::from).toList();
     }

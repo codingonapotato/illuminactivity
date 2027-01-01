@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -61,7 +62,7 @@ public class TrackerServiceImplTests {
         @DisplayName("should do nothing on the first tick for an untracked app")
         void shouldDoNothingOnFirstTickForUntrackedApp() {
             Application untrackedApp = new Application("C:\\untracked.exe", "Untracked", false);
-            when(applicationService.getForegroundApplication()).thenReturn(untrackedApp);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(untrackedApp));
 
             trackerService.trackUsage();
 
@@ -77,7 +78,7 @@ public class TrackerServiceImplTests {
         void shouldUpdateInstanceVariablesWithTrackedApp() {
             Application trackedApp = new Application("C:\\tracked.exe", "Tracked", true);
             Category productivity = new Category("productivity", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(trackedApp);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(trackedApp));
             when(applicationService.getActiveCategories(trackedApp)).thenReturn(List.of(productivity));
 
             trackerService.trackUsage();
@@ -94,7 +95,7 @@ public class TrackerServiceImplTests {
         void shouldIncrementElapsedTimeOnNoChangesDetected() {
             Application trackedApp = new Application("C:\\tracked.exe", "Tracked", true);
             Category productivity = new Category("productivity", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(trackedApp);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(trackedApp));
             when(applicationService.getActiveCategories(trackedApp)).thenReturn(List.of(productivity));
             trackerService.trackUsage();
             trackerService.trackUsage();
@@ -108,6 +109,25 @@ public class TrackerServiceImplTests {
         }
 
         @Test
+        @DisplayName("should flush the lastSeenApp and reset state when getForegroundApplication returns empty Optional")
+        void shouldStopTrackingWithoutForegroundApplication() {
+            Application trackedApp = new Application("C:\\tracked.exe", "Tracked", true);
+            Category productivity = new Category("productivity", "#eb4034");
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(trackedApp), Optional.empty());
+            when(applicationService.getActiveCategories(trackedApp)).thenReturn(List.of(productivity));
+
+            trackerService.trackUsage();
+            Instant startTime = getStartTime();
+            trackerService.trackUsage();
+
+            verify(usageService).addUsage(trackedApp, productivity, startTime, startTime.plusSeconds(1));
+            assertNull(getLastSeenApp());
+            assertNull(getStartTime());
+            assertEquals(0, getElapsedSeconds());
+            assertTrue(getCategoryMap().isEmpty());
+        }
+
+        @Test
         @DisplayName("should start a newly added category from the tick it was detected")
         @SuppressWarnings("unchecked")
         void shouldTrackAddedCategoryFromItsAdditionTime() {
@@ -116,7 +136,7 @@ public class TrackerServiceImplTests {
             Category entertainment = new Category("entertainment", "#eb4034");
             Application nextApp = new Application("C:\\next.exe", "Next", false);
             when(applicationService.getForegroundApplication())
-                .thenReturn(trackedApp, trackedApp, trackedApp, nextApp);
+                .thenReturn(Optional.of(trackedApp), Optional.of(trackedApp), Optional.of(trackedApp), Optional.of(nextApp));
             when(applicationService.getActiveCategories(trackedApp))
                 .thenReturn(List.of(productivity), List.of(productivity, entertainment),
                     List.of(productivity, entertainment), List.of(productivity, entertainment));
@@ -155,7 +175,7 @@ public class TrackerServiceImplTests {
             Application trackedApp = new Application("C:\\tracked.exe", "Tracked", true);
             Category productivity = new Category("productivity", "#eb4034");
             Category entertainment = new Category("entertainment", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(trackedApp);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(trackedApp));
             when(applicationService.getActiveCategories(trackedApp))
                 .thenReturn(List.of(productivity, entertainment), List.of(productivity));
             when(applicationService.getAllCategories(trackedApp)).thenReturn(List.of(productivity, entertainment));
@@ -178,7 +198,7 @@ public class TrackerServiceImplTests {
             Category productivity = new Category("productivity", "#eb4034");
             Category entertainment = new Category("entertainment", "#eb4034");
             Category focus = new Category("focus", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(appA, appA, appB);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(appA), Optional.of(appA), Optional.of(appB));
             when(applicationService.getActiveCategories(appA))
                 .thenReturn(List.of(productivity, entertainment), List.of(productivity), List.of(productivity));
             when(applicationService.getActiveCategories(appB)).thenReturn(List.of(focus));
@@ -206,7 +226,7 @@ public class TrackerServiceImplTests {
             Application appB = new Application("C:\\app-b.exe", "App B", true);
             Category productivity = new Category("productivity", "#eb4034");
             Category entertainment = new Category("entertainment", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(appA, appB);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(appA), Optional.of(appB));
             when(applicationService.getActiveCategories(appA)).thenReturn(List.of(productivity));
             when(applicationService.getActiveCategories(appB)).thenReturn(List.of(entertainment));
             when(applicationService.getAllCategories(appA)).thenReturn(List.of(productivity));
@@ -229,7 +249,7 @@ public class TrackerServiceImplTests {
             Application appA = new Application("C:\\app-a.exe", "App A", true);
             Application untrackedApp = new Application("C:\\untracked.exe", "Untracked", false);
             Category productivity = new Category("productivity", "#eb4034");
-            when(applicationService.getForegroundApplication()).thenReturn(appA, untrackedApp);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(appA), Optional.of(untrackedApp));
             when(applicationService.getActiveCategories(appA)).thenReturn(List.of(productivity));
             when(applicationService.getAllCategories(appA)).thenReturn(List.of(productivity));
 

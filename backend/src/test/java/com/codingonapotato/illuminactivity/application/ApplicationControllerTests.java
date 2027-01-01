@@ -77,11 +77,20 @@ public class ApplicationControllerTests extends RestEndpointTest {
         @ValueSource(strings = {"foreground=true", "foreground=true&other=1", "foreground=true&foreground=false"})
         @DisplayName("Expect 200 with only the foreground application, ignoring unknown and repeated query parameters")
         void shouldReturnForegroundApplication(String query) throws Exception {
-            when(applicationService.getForegroundApplication()).thenReturn(blitz);
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.of(blitz));
 
             send(get("/applications?" + query)).andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value(blitz.getId().toString()));
+        }
+
+        @Test
+        @DisplayName("Expect 200 with an empty list when no window is in the foreground")
+        void shouldReturnEmptyListWithoutForegroundApplication() throws Exception {
+            when(applicationService.getForegroundApplication()).thenReturn(Optional.empty());
+
+            send(get("/applications?foreground=true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
         }
 
         @Test

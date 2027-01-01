@@ -25,9 +25,9 @@ public interface ApplicationService {
 
     /**
      * Return the application that is running in the foreground
-     * @return foregroundApplication
+     * @return the foreground application, or an empty Optional if no window is in the foreground
      */
-    Application getForegroundApplication();
+    Optional<Application> getForegroundApplication();
 
     /**
      * Persist an application

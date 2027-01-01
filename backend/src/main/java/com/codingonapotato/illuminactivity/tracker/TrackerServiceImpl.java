@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -13,6 +14,7 @@ import com.codingonapotato.illuminactivity.application.Application;
 import com.codingonapotato.illuminactivity.application.ApplicationService;
 import com.codingonapotato.illuminactivity.category.Category;
 import com.codingonapotato.illuminactivity.usage.UsageService;
+import jakarta.annotation.Nullable;
 
 @Service 
 public class TrackerServiceImpl implements TrackerService {
@@ -43,9 +45,11 @@ public class TrackerServiceImpl implements TrackerService {
         if (lastSeenApp != null) 
             elapsedSeconds += POLLING_INTERVAL_SECONDS;
         
-        Application foregroundApp = applicationService.getForegroundApplication();
+        Optional<Application> foreground = applicationService.getForegroundApplication();
 
-        if (foregroundApp.getTracked() && foregroundApp.equals(lastSeenApp)) {
+        Application foregroundApp = foreground.orElse(null);
+
+        if (foregroundApp != null && foregroundApp.getTracked() && foregroundApp.equals(lastSeenApp)) {
             List<Category> activeCategories = applicationService.getActiveCategories(lastSeenApp);
             if (hasApplicationCategoriesChanged(activeCategories))
                 handleUpdatedApplicationCategories(activeCategories);
@@ -135,13 +139,15 @@ public class TrackerServiceImpl implements TrackerService {
      * Update state variables based on the properties of the new detected foregroundApp
      * @param app
      */
-    private void updateStateVariables(Application app) {
+    private void updateStateVariables(@Nullable Application app) {
+        boolean isTracked = app != null && app.getTracked();
+
         elapsedSeconds = 0;
-        lastSeenApp = app.getTracked() ? app : null;
-        startTime = app.getTracked() ? Instant.now() : null;
+        lastSeenApp = isTracked ? app : null;
+        startTime = isTracked ? Instant.now() : null;
         categoryMap.clear();
         
-        if (app.getTracked()) {
+        if (isTracked) {
             List<Category> activeCategories = applicationService.getActiveCategories(app);
             activeCategories.forEach(category -> categoryMap.put(category.getName(), elapsedSeconds));
         }

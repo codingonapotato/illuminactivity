@@ -182,7 +182,7 @@ public class ApplicationServiceImplTests {
             when(processService.getForegroundProcess()).thenReturn(Optional.of(mockProcess));
             when(processService.getUserProcesses()).thenReturn(List.of());
 
-            Application application = applicationService.getForegroundApplication();
+            Application application = applicationService.getForegroundApplication().orElseThrow();
 
             assertEquals(seedApplication, application);
         }
@@ -198,11 +198,20 @@ public class ApplicationServiceImplTests {
             when(processService.getForegroundProcess()).thenReturn(Optional.of(mockProcess));
             when(processService.getUserProcesses()).thenReturn(List.of());
 
-            Application application = applicationService.getForegroundApplication();
+            Application application = applicationService.getForegroundApplication().orElseThrow();
 
             assertEquals(mockPath, application.getPath());
             assertEquals(mockName, application.getProductName());
             assertFalse(application.getTracked());
+        }
+
+        @Test
+        @DisplayName("should return an empty optional when no window is in the foreground")
+        void shouldReturnEmptyWithoutForegroundProcess() {
+            when(processService.getForegroundProcess()).thenReturn(Optional.empty());
+            when(processService.getUserProcesses()).thenReturn(List.of());
+
+            assertTrue(applicationService.getForegroundApplication().isEmpty());
         }
     }
 

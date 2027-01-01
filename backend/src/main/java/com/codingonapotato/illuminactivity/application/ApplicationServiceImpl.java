@@ -68,13 +68,16 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
-    public Application getForegroundApplication() {
-        CompletableFuture<OSProcess> processFuture = CompletableFuture.supplyAsync(processService::getForegroundProcess)
-                                                                        .thenApply(optional -> optional.get());
+    public Optional<Application> getForegroundApplication() {
+        CompletableFuture<Optional<OSProcess>> processFuture = CompletableFuture.supplyAsync(processService::getForegroundProcess);
         CompletableFuture<List<Application>> applicationsFuture = CompletableFuture.supplyAsync(this::getAllApplications);
 
-        OSProcess process = processFuture.join();
+        Optional<OSProcess> foregroundProcess = processFuture.join();
         List<Application> applications = applicationsFuture.join();
+        if (foregroundProcess.isEmpty())
+            return Optional.empty();
+
+        OSProcess process = foregroundProcess.get();
         String processPath = process.getPath();
 
         Application foregroundApplication;
@@ -86,7 +89,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             foregroundApplication = new Application(process.getPath(), process.getName(), false);
         }
         
-        return foregroundApplication;
+        return Optional.of(foregroundApplication);
     }   
 
     @Override
