@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
@@ -13,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationCategoryException;
+import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationException;
 import com.codingonapotato.illuminactivity.application.exception.InactiveApplicationCategoryException;
 import com.codingonapotato.illuminactivity.category.Category;
 import com.codingonapotato.illuminactivity.process.ProcessService;
@@ -66,13 +68,16 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
-    public Application getForegroundApplication() {
-        CompletableFuture<OSProcess> processFuture = CompletableFuture.supplyAsync(processService::getForegroundProcess)
-                                                                        .thenApply(optional -> optional.get());
+    public Optional<Application> getForegroundApplication() {
+        CompletableFuture<Optional<OSProcess>> processFuture = CompletableFuture.supplyAsync(processService::getForegroundProcess);
         CompletableFuture<List<Application>> applicationsFuture = CompletableFuture.supplyAsync(this::getAllApplications);
 
-        OSProcess process = processFuture.join();
+        Optional<OSProcess> foregroundProcess = processFuture.join();
         List<Application> applications = applicationsFuture.join();
+        if (foregroundProcess.isEmpty())
+            return Optional.empty();
+
+        OSProcess process = foregroundProcess.get();
         String processPath = process.getPath();
 
         Application foregroundApplication;
@@ -84,8 +89,17 @@ public class ApplicationServiceImpl implements ApplicationService {
             foregroundApplication = new Application(process.getPath(), process.getName(), false);
         }
         
-        return foregroundApplication;
+        return Optional.of(foregroundApplication);
     }   
+
+    @Override
+    @Transactional
+    public UUID createApplication(String path, String productName, Boolean tracked) {
+        if (applicationRepository.existsByPath(path))
+            throw new DuplicateApplicationException(path);
+
+        return applicationRepository.save(new Application(path, productName, tracked)).getId();
+    }
 
     @Override
     public List<Category> getActiveCategories(Application target) {
@@ -122,7 +136,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     public void removeCategory(Application target, Category category) {
         ApplicationHasCategory applicationCategory = applicationCategoryRepository
             .findByApplicationAndCategory(target, category)
-            .get();
+            .orElseThrow(() -> new InactiveApplicationCategoryException(new ApplicationHasCategory(target, category)));
         
         if (applicationCategory.getDeletedAt() != null)
             throw new InactiveApplicationCategoryException(applicationCategory);
@@ -133,9 +147,22 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
+    public void updateCategories(Application target, List<Category> toAdd, List<Category> toRemove) {
+        toAdd.forEach(category -> addCategory(target, category));
+        toRemove.forEach(category -> removeCategory(target, category));
+    }
+
+    @Override
+    @Transactional
     public void setApplicationTracked(Application target, Boolean tracked) {
         target.setTracked(tracked);
         applicationRepository.save(target);
+    }
+
+    @Override
+    @Transactional
+    public void setApplicationsTracked(Map<Application, Boolean> trackedStates) {
+        trackedStates.forEach(this::setApplicationTracked);
     }
 
     @Override

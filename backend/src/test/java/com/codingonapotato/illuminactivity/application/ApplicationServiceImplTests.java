@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationCategoryException;
+import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationException;
 import com.codingonapotato.illuminactivity.application.exception.InactiveApplicationCategoryException;
 import com.codingonapotato.illuminactivity.category.Category;
 import com.codingonapotato.illuminactivity.category.CategoryRepository;
@@ -180,7 +182,7 @@ public class ApplicationServiceImplTests {
             when(processService.getForegroundProcess()).thenReturn(Optional.of(mockProcess));
             when(processService.getUserProcesses()).thenReturn(List.of());
 
-            Application application = applicationService.getForegroundApplication();
+            Application application = applicationService.getForegroundApplication().orElseThrow();
 
             assertEquals(seedApplication, application);
         }
@@ -196,11 +198,45 @@ public class ApplicationServiceImplTests {
             when(processService.getForegroundProcess()).thenReturn(Optional.of(mockProcess));
             when(processService.getUserProcesses()).thenReturn(List.of());
 
-            Application application = applicationService.getForegroundApplication();
+            Application application = applicationService.getForegroundApplication().orElseThrow();
 
             assertEquals(mockPath, application.getPath());
             assertEquals(mockName, application.getProductName());
             assertFalse(application.getTracked());
+        }
+
+        @Test
+        @DisplayName("should return an empty optional when no window is in the foreground")
+        void shouldReturnEmptyWithoutForegroundProcess() {
+            when(processService.getForegroundProcess()).thenReturn(Optional.empty());
+            when(processService.getUserProcesses()).thenReturn(List.of());
+
+            assertTrue(applicationService.getForegroundApplication().isEmpty());
+        }
+    }
+
+    @Nested
+    class CreateApplicationTests {
+
+        @Test
+        @DisplayName("should persist an application and return its id")
+        void shouldPersistApplication() {
+            String path = "C:\\Example\\mock.exe";
+            String productName = "Mock App";
+
+            UUID id = applicationService.createApplication(path, productName, true);
+
+            Application created = applicationRepository.findById(id).orElseThrow();
+            assertEquals(path, created.getPath());
+            assertEquals(productName, created.getProductName());
+            assertTrue(created.getTracked());
+        }
+
+        @Test
+        @DisplayName("should reject a path that is already persisted")
+        void shouldRejectDuplicatePath() {
+            assertThrows(DuplicateApplicationException.class,
+                () -> applicationService.createApplication(seedApplications.get(0).getPath(), "Another name", true));
         }
     }
 
@@ -395,6 +431,50 @@ public class ApplicationServiceImplTests {
 
             assertEquals(deletedAt,
                 applicationCategoryRepository.findById(applicationCategory.getId()).get().getDeletedAt());
+        }
+    }
+
+    @Nested
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    class UpdateCategoriesTests {
+
+        @Test
+        @DisplayName("should add and remove categories")
+        void shouldAddAndRemoveCategories() {
+            Application target = seedApplications.get(0);
+            applicationService.addCategory(target, seedCategories.get(0));
+
+            applicationService.updateCategories(target, List.of(seedCategories.get(1)), List.of(seedCategories.get(0)));
+
+            assertEquals(List.of(seedCategories.get(1).getId()), getActiveCategoryIds(target));
+        }
+
+        @Test
+        @DisplayName("should apply no changes if a removed category was never added")
+        void shouldRollBackIfRemovedCategoryWasNeverAdded() {
+            Application target = seedApplications.get(0);
+
+            assertThrows(InactiveApplicationCategoryException.class, () -> applicationService.updateCategories(
+                target, List.of(seedCategories.get(0)), List.of(seedCategories.get(1))));
+
+            assertEquals(List.of(), getActiveCategoryIds(target));
+        }
+
+        private List<UUID> getActiveCategoryIds(Application target) {
+            return applicationService.getActiveCategories(target).stream().map(Category::getId).toList();
+        }
+    }
+
+    @Nested
+    class SetApplicationsTrackedTests {
+
+        @Test
+        @DisplayName("should update the tracked state of every application")
+        void shouldUpdateEveryApplication() {
+            applicationService.setApplicationsTracked(Map.of(seedApplications.get(0), false, seedApplications.get(2), true));
+
+            assertFalse(applicationRepository.findById(seedApplications.get(0).getId()).orElseThrow().getTracked());
+            assertTrue(applicationRepository.findById(seedApplications.get(2).getId()).orElseThrow().getTracked());
         }
     }
 

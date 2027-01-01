@@ -1,9 +1,14 @@
 package com.codingonapotato.illuminactivity.application;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationCategoryException;
+import com.codingonapotato.illuminactivity.application.exception.DuplicateApplicationException;
+import com.codingonapotato.illuminactivity.application.exception.InactiveApplicationCategoryException;
 import com.codingonapotato.illuminactivity.category.Category;
+import com.codingonapotato.illuminactivity.category.exception.InactiveCategoryException;
 
 public interface ApplicationService {
     /**
@@ -20,9 +25,19 @@ public interface ApplicationService {
 
     /**
      * Return the application that is running in the foreground
-     * @return foregroundApplication
+     * @return the foreground application, or an empty Optional if no window is in the foreground
      */
-    Application getForegroundApplication();
+    Optional<Application> getForegroundApplication();
+
+    /**
+     * Persist an application
+     * @param path
+     * @param productName
+     * @param tracked
+     * @return id of the new application
+     * @throws DuplicateApplicationException if an application with the path is already persisted
+     */
+    UUID createApplication(String path, String productName, Boolean tracked);
 
     /**
      * Return a list of active categories with an active application-category pair for the target application
@@ -49,8 +64,20 @@ public interface ApplicationService {
      * Remove the relationship between the target application and category
      * @param target
      * @param category
+     * @throws InactiveApplicationCategoryException if the target application does not have the category
      */
     void removeCategory(Application target, Category category);
+
+    /**
+     * Add categories to and remove categories from the target application. Either all changes are applied or none are
+     * @param target
+     * @param toAdd
+     * @param toRemove
+     * @throws InactiveCategoryException if an added category is soft-deleted
+     * @throws DuplicateApplicationCategoryException if the target application already has an added category
+     * @throws InactiveApplicationCategoryException if the target application does not have a removed category
+     */
+    void updateCategories(Application target, List<Category> toAdd, List<Category> toRemove);
 
     /**
      * Update the 'tracked' state for the target application
@@ -58,6 +85,12 @@ public interface ApplicationService {
      * @param tracked
      */
     void setApplicationTracked(Application target, Boolean tracked);
+
+    /**
+     * Update the 'tracked' state of multiple applications. Either all updates are applied or none are
+     * @param trackedStates new 'tracked' state of each application
+     */
+    void setApplicationsTracked(Map<Application, Boolean> trackedStates);
 
     /**
      * Find the application with the given id

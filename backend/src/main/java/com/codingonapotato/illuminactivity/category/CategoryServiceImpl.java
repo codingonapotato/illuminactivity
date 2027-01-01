@@ -23,8 +23,13 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     @Override
+    public boolean categoryNameExists(String name) {
+        return categoryRepository.existsByName(name);
+    }
+
+    @Override
     @Transactional
-    public void createCategory(String name, String color) {
+    public UUID createCategory(String name, String color) {
         Category category;
         if (activeCategoryExists(name))
             throw new DuplicateCategoryException(name);
@@ -35,7 +40,7 @@ public class CategoryServiceImpl implements CategoryService {
         } else {
             category = new Category(name, color);
         }
-        categoryRepository.save(category);
+        return categoryRepository.save(category).getId();
     }
 
     @Override
@@ -66,6 +71,8 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional 
     public void deleteCategory(Category target) {
+        if (target.getDeletedAt() != null) return;
+
         Instant deletionTime = Instant.now();
         target.setDeletedAt(deletionTime);
         categoryRepository.save(target);

@@ -2,11 +2,11 @@ package com.codingonapotato.illuminactivity.usage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -85,6 +85,24 @@ public class UsageServiceImplTests {
     class GetUsageByDateTests {
 
         @Test
+        @DisplayName("should include usage that starts at midnight and exclude usage that starts at the next midnight")
+        void shouldExcludeNextMidnight() {
+            LocalDate date = LocalDate.of(2026, 3, 1);
+            Instant midnight = date.atStartOfDay(ZoneId.systemDefault()).toInstant();
+            Instant nextMidnight = date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+            Usage beforeMidnight = new Usage(seedApplicationCategory, midnight.minus(1, ChronoUnit.MICROS), midnight);
+            Usage atMidnight = new Usage(seedApplicationCategory, midnight, midnight);
+            Usage beforeNextMidnight = new Usage(seedApplicationCategory, nextMidnight.minus(1, ChronoUnit.MICROS), nextMidnight);
+            Usage atNextMidnight = new Usage(seedApplicationCategory, nextMidnight, nextMidnight);
+            List.of(beforeMidnight, atMidnight, beforeNextMidnight, atNextMidnight).forEach(entityManager::persist);
+
+            List<Usage> usages = usageService.getUsage(date);
+
+            assertEquals(2, usages.size());
+            assertTrue(usages.containsAll(List.of(atMidnight, beforeNextMidnight)));
+        }
+
+        @Test
         @DisplayName("should return usage that starts on the specified date")
         void shouldReturnUsageForDate() {
             int expectedSize = 3;
@@ -101,15 +119,21 @@ public class UsageServiceImplTests {
     }
 
     @Nested
-    class GetUsageBetweenDateTimesTests {
+    class GetUsageBetweenInstantsTests {
 
         @Test
-        @DisplayName("should return usage that starts within the specified date-time range")
-        void shouldReturnUsageBetweenDateTimes() {
-            LocalDateTime start = firstStart.atZone(ZoneId.systemDefault()).toLocalDateTime();
-            LocalDateTime end = crossDayStart.atZone(ZoneId.systemDefault()).toLocalDateTime();
+        @DisplayName("should include usage that starts on either bound")
+        void shouldIncludeBounds() {
+            List<Usage> usages = usageService.getUsage(firstStart, firstStart.plusSeconds(5));
 
-            List<Usage> usages = usageService.getUsage(start, end);
+            assertEquals(2, usages.size());
+            assertTrue(usages.containsAll(seedUsages.subList(0, 2)));
+        }
+
+        @Test
+        @DisplayName("should return usage that starts within the specified range")
+        void shouldReturnUsageBetweenInstants() {
+            List<Usage> usages = usageService.getUsage(firstStart, crossDayStart);
 
             assertEquals(3, usages.size());
             assertTrue(usages.contains(seedUsages.get(0)));
@@ -119,11 +143,10 @@ public class UsageServiceImplTests {
         }
 
         @Test
-        @DisplayName("should exclude usage outside the specified date-time range")
-        void shouldExcludeUsageOutsideDateTimeRange() {
-            LocalDateTime start = firstStart.atZone(ZoneId.systemDefault()).toLocalDateTime()
-                .plusSeconds(6);
-            LocalDateTime end = start.plusSeconds(1);
+        @DisplayName("should exclude usage outside the specified range")
+        void shouldExcludeUsageOutsideRange() {
+            Instant start = firstStart.plusSeconds(6);
+            Instant end = start.plusSeconds(1);
 
             List<Usage> usages = usageService.getUsage(start, end);
 
@@ -135,14 +158,40 @@ public class UsageServiceImplTests {
     class AddUsageTests {
 
         @Test
-        @DisplayName("should add usage for an application category")
+        @DisplayName("should add usage for an application category and return its id")
         void shouldAddUsage() {
             Instant start = firstStart.plus(2, ChronoUnit.DAYS);
             Instant end = start.plus(10, ChronoUnit.MINUTES);
 
-            usageService.addUsage(seedApplication, seedCategory, start, end);
+            UUID id = usageService.addUsage(seedApplication, seedCategory, start, end);
 
-            assertTrue(usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start).isPresent());
+            assertEquals(id, usageRepository.findByApplicationCategoryAndStartTime(seedApplicationCategory, start)
+                .orElseThrow().getId());
+        }
+
+        @Test
+        @DisplayName("should truncate times to microseconds, the precision that is stored")
+        void shouldTruncateToMicroseconds() {
+            UUID id = usageService.addUsage(seedApplication, seedCategory,
+                Instant.parse("2026-01-05T10:50:00.123456789Z"), Instant.parse("2026-01-05T11:00:00.987654321Z"));
+
+            Usage created = usageRepository.findById(id).orElseThrow();
+            assertEquals(Instant.parse("2026-01-05T10:50:00.123456Z"), created.getStartTime());
+            assertEquals(Instant.parse("2026-01-05T11:00:00.987654Z"), created.getEndTime());
+        }
+
+        @Test
+        @DisplayName("should add a usage when another category has a usage with the same start time")
+        void shouldAddUsageWithStartTimeOfAnotherCategory() {
+            Category otherCategory = new Category("Another", "#000000");
+            entityManager.persist(otherCategory);
+            entityManager.persist(new ApplicationHasCategory(seedApplication, otherCategory));
+            Usage existing = seedUsages.get(0);
+
+            UUID id = usageService.addUsage(seedApplication, otherCategory, existing.getStartTime(), existing.getEndTime());
+
+            assertNotEquals(existing.getId(), id);
+            assertEquals(otherCategory, usageRepository.findById(id).orElseThrow().getApplicationCategory().getCategory());
         }
 
         @Test
@@ -237,6 +286,18 @@ public class UsageServiceImplTests {
                 () -> usageService.updateUsage(target, start, end, seedApplicationCategory));
 
             assertTrue(usageRepository.existsById(target.getId()));
+        }
+
+        @Test
+        @DisplayName("should reject updating start time that would duplicate an existing usage with the same application category pair")
+        void shouldRejectDuplicateStartTime() {
+            Usage target = seedUsages.get(0);
+            Instant usedStart = seedUsages.get(1).getStartTime();
+
+            assertThrows(DuplicateUsageException.class,
+                () -> usageService.updateUsage(target, usedStart, usedStart, seedApplicationCategory));
+
+            assertEquals(firstStart, usageRepository.findById(target.getId()).orElseThrow().getStartTime());
         }
 
         @Test

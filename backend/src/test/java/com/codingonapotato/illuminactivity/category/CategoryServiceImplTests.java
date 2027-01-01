@@ -79,7 +79,31 @@ public class CategoryServiceImplTests {
     }
 
     @Nested
+    class CategoryNameExistsTests {
+        @Test
+        @DisplayName("should find names of active and soft-deleted categories")
+        void shouldFindActiveAndSoftDeletedNames() {
+            categoryService.deleteCategory(seedCategories.get(0));
+
+            assertTrue(categoryService.categoryNameExists(seedCategories.get(0).getName()));
+            assertTrue(categoryService.categoryNameExists(seedCategories.get(1).getName()));
+            assertFalse(categoryService.categoryNameExists("Bing Chilling"));
+        }
+    }
+
+    @Nested
     class CreateCategoryTests {
+
+        @Test
+        @DisplayName("should return the id of the created or reactivated category")
+        void shouldReturnId() {
+            String name = "Bing Chilling";
+            UUID id = categoryService.createCategory(name, "#FFFFFF");
+            assertEquals(repository.findByName(name).orElseThrow().getId(), id);
+
+            categoryService.deleteCategory(repository.findById(id).orElseThrow());
+            assertEquals(id, categoryService.createCategory(name, "#111111"));
+        }
         
         @Test 
         @DisplayName("should create new category")
@@ -227,6 +251,18 @@ public class CategoryServiceImplTests {
             categoryService.deleteCategory(target);
             assertTrue(repository.existsByName(targetName));
             assertTrue(repository.findByName(targetName).get().getDeletedAt() instanceof Instant);
+        }
+
+        @Test
+        @DisplayName("should keep the original deletion time when deleting a soft-deleted category")
+        void shouldKeepOriginalDeletionTime() {
+            Category target = seedCategories.get(0);
+            Instant deletedAt = Instant.parse("2026-01-01T00:00:00Z");
+            target.setDeletedAt(deletedAt);
+
+            categoryService.deleteCategory(target);
+
+            assertEquals(deletedAt, repository.findById(target.getId()).orElseThrow().getDeletedAt());
         }
     }
 
